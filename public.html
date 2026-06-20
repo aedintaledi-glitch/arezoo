@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Arzoo Chat</title>
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      background: #0f1620;
+      color: white;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .header {
+      background: linear-gradient(90deg, #00d4ff, #00ffaa);
+      padding: 15px 20px;
+      text-align: center;
+      color: #000;
+      font-weight: bold;
+      font-size: 1.2rem;
+      box-shadow: 0 4px 20px rgba(0, 212, 255, 0.2);
+    }
+    .container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      max-width: 800px;
+      margin: 0 auto;
+      width: 100%;
+      padding: 10px;
+    }
+    .chat-box {
+      flex: 1;
+      overflow-y: auto;
+      padding: 15px;
+      background: #1a2333;
+      border-radius: 16px;
+      margin-bottom: 10px;
+      min-height: 300px;
+      max-height: 60vh;
+    }
+    .message {
+      margin: 8px 0;
+      padding: 10px 14px;
+      border-radius: 14px;
+      max-width: 80%;
+      word-wrap: break-word;
+      animation: fadeIn 0.3s;
+    }
+    .my {
+      background: linear-gradient(135deg, #00d4ff, #00ffaa);
+      color: #000;
+      margin-left: auto;
+      border-bottom-right-radius: 4px;
+    }
+    .other {
+      background: #2a374f;
+      color: #eee;
+      margin-right: auto;
+      border-bottom-left-radius: 4px;
+    }
+    .message .sender {
+      font-size: 0.7rem;
+      opacity: 0.6;
+      margin-bottom: 3px;
+    }
+    .message .time {
+      font-size: 0.6rem;
+      opacity: 0.4;
+      margin-top: 4px;
+      text-align: left;
+    }
+    .input-area {
+      display: flex;
+      gap: 10px;
+      background: #1a2333;
+      padding: 12px;
+      border-radius: 16px;
+      flex-wrap: wrap;
+    }
+    .input-area input {
+      flex: 1;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 12px;
+      background: #0f1620;
+      color: white;
+      font-size: 15px;
+      min-width: 80px;
+    }
+    .input-area input:focus {
+      outline: 2px solid #00d4ff;
+    }
+    .input-area button {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(90deg, #00d4ff, #00ffaa);
+      color: #000;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-size: 15px;
+    }
+    .input-area button:hover {
+      transform: scale(1.05);
+      box-shadow: 0 0 30px rgba(0, 212, 255, 0.3);
+    }
+    .online-status {
+      font-size: 0.8rem;
+      opacity: 0.7;
+      text-align: center;
+      padding: 5px;
+    }
+    .online-status .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #00ff88;
+      margin-left: 5px;
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulse {
+      0% { opacity: 1; }
+      50% { opacity: 0.3; }
+      100% { opacity: 1; }
+    }
+    .typing-indicator {
+      font-size: 0.8rem;
+      opacity: 0.5;
+      padding: 5px 15px;
+      font-style: italic;
+      min-height: 25px;
+    }
+    .contact-info {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 15px;
+      background: #1a2333;
+      border-radius: 12px;
+      margin-bottom: 10px;
+    }
+    .contact-info .phone {
+      color: #00d4ff;
+      font-weight: bold;
+    }
+    @media (max-width: 600px) {
+      .input-area input { font-size: 14px; padding: 10px; }
+      .input-area button { padding: 10px 16px; font-size: 14px; }
+      .message { max-width: 90%; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="header">💬 Arzoo Messenger</div>
+
+<div class="container">
+  <!-- اطلاعات تماس -->
+  <div class="contact-info">
+    <span>📱 <span class="phone" id="myPhoneDisplay">---</span></span>
+    <span id="onlineStatus" class="online-status">🟢 آنلاین</span>
+  </div>
+
+  <!-- باکس پیام‌ها -->
+  <div class="chat-box" id="messages"></div>
+
+  <!-- تایپینگ -->
+  <div class="typing-indicator" id="typingIndicator"></div>
+
+  <!-- ورودی -->
+  <div class="input-area">
+    <input type="text" id="username" placeholder="👤 نام شما" value="کاربر">
+    <input type="text" id="targetPhone" placeholder="📱 شماره طرف مقابل">
+    <input type="text" id="msg" placeholder="✏️ پیام...">
+    <button onclick="sendMessage()">📤 ارسال</button>
+  </div>
+</div>
+
+<script>
+// ==============================================
+// اتصال به سرور
+// ==============================================
+const socket = io();
+
+let myPhone = '';
+let myName = '';
+
+// ==============================================
+// ثبت نام در سوکت
+// ==============================================
+function registerUser() {
+  myPhone = document.getElementById('username').value.trim() || 'کاربر_' + Math.floor(Math.random() * 1000);
+  myName = myPhone;
+  document.getElementById('myPhoneDisplay').textContent = myPhone;
+  
+  socket.emit('register', myPhone);
+  console.log('✅ ثبت نام شدید:', myPhone);
+}
+
+// ==============================================
+// ارسال پیام
+// ==============================================
+function sendMessage() {
+  const target = document.getElementById('targetPhone').value.trim();
+  const text = document.getElementById('msg').value.trim();
+  
+  if (!target) {
+    alert('❌ شماره طرف مقابل را وارد کن!');
+    return;
+  }
+  if (!text) {
+    alert('❌ پیام را وارد کن!');
+    return;
+  }
+  if (!myPhone) {
+    alert('❌ ابتدا نام خود را وارد کن!');
+    return;
+  }
+
+  const data = {
+    from: myPhone,
+    to: target,
+    text: text,
+    file: null
+  };
+
+  socket.emit('privateMessage', data);
+  document.getElementById('msg').value = '';
+  
+  // نمایش پیام خودی
+  addMessage({ username: myPhone, message: text, isMe: true });
+}
+
+// ==============================================
+// اضافه کردن پیام به صفحه
+// ==============================================
+function addMessage(data) {
+  const box = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = 'message ' + (data.isMe ? 'my' : 'other');
+  
+  const sender = document.createElement('div');
+  sender.className = 'sender';
+  sender.textContent = data.isMe ? '👤 شما' : data.username || 'ناشناس';
+  
+  const text = document.createElement('div');
+  text.textContent = data.message || data.text || '';
+  
+  const time = document.createElement('div');
+  time.className = 'time';
+  time.textContent = new Date().toLocaleTimeString('fa-IR');
+  
+  div.appendChild(sender);
+  div.appendChild(text);
+  div.appendChild(time);
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+// ==============================================
+// رویدادهای Socket.io
+// ==============================================
+
+// تایید ثبت نام
+socket.on('registered', (data) => {
+  console.log('✅ ثبت نام در سرور:', data);
+});
+
+// دریافت پیام جدید
+socket.on('newMessage', (message) => {
+  console.log('📩 پیام جدید:', message);
+  const isMe = message.from === myPhone;
+  addMessage({
+    username: message.from,
+    message: message.text,
+    isMe: isMe
+  });
+});
+
+// آنلاین شدن کاربر
+socket.on('userOnline', (data) => {
+  console.log('🟢 کاربر آنلاین شد:', data.phone);
+  if (data.phone === document.getElementById('targetPhone').value.trim()) {
+    document.getElementById('onlineStatus').innerHTML = '🟢 آنلاین';
+  }
+});
+
+// آفلاین شدن کاربر
+socket.on('userOffline', (data) => {
+  console.log('🔴 کاربر آفلاین شد:', data.phone);
+  if (data.phone === document.getElementById('targetPhone').value.trim()) {
+    document.getElementById('onlineStatus').innerHTML = '⚫ آفلاین';
+  }
+});
+
+// تایپینگ
+socket.on('userTyping', (data) => {
+  const indicator = document.getElementById('typingIndicator');
+  indicator.textContent = `✍️ ${data.from} در حال تایپ است...`;
+  clearTimeout(indicator._timeout);
+  indicator._timeout = setTimeout(() => {
+    indicator.textContent = '';
+  }, 3000);
+});
+
+// تایید ارسال
+socket.on('messageSent', (message) => {
+  console.log('✅ پیام ارسال شد:', message);
+});
+
+// خطا
+socket.on('error', (msg) => {
+  console.error('❌ خطا:', msg);
+  alert('❌ خطا: ' + msg);
+});
+
+// ==============================================
+// تایپینگ ایندیکیتور (ارسال به سرور)
+// ==============================================
+let typingTimeout;
+document.getElementById('msg').addEventListener('input', function() {
+  const target = document.getElementById('targetPhone').value.trim();
+  if (!target || !myPhone) return;
+  
+  socket.emit('typing', { to: target, from: myPhone });
+  
+  clearTimeout(typingTimeout);
+  typingTimeout = setTimeout(() => {
+    // بعد از ۲ ثانیه تایپینگ متوقف میشه
+  }, 2000);
+});
+
+// ==============================================
+// ثبت نام اولیه
+// ==============================================
+registerUser();
+
+// Enter برای ارسال
+document.getElementById('msg').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+console.log('💬 Arzoo Chat Loaded');
+</script>
+
+</body>
+</html>

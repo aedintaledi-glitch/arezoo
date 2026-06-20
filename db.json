@@ -1,0 +1,95 @@
+{
+  "users": [
+    {
+      "phone": "09927356917",
+      "name": "09927356917",
+      "online": false,
+      "lastSeen": 1781929182567,
+      "contacts": [],
+      "bio": "",
+      "wallet": 0,
+      "premium": false,
+      "settings": {
+        "hideNumber": false,
+        "hideOnline": false
+      }
+    }
+  ],
+  "messages": [],
+  "groups": [],
+  "channels": [],
+  "admin_list": [
+    {
+      "phone": "09927356917",
+      "role": "super"
+    }
+  ],
+  "admin_requests": [],
+  "ad_requests": [],
+  "collaborations": [],
+  "reports": [],
+  "suggestions": [],
+  "security_logs": [],
+  "otps": {},
+  "teams": {
+    "login": {
+      "members": [],
+      "head": ""
+    },
+    "ads": {
+      "members": [],
+      "head": ""
+    },
+    "finance": {
+      "members": [],
+      "head": ""
+    },
+    "cyber": {
+      "members": [],
+      "head": ""
+    },
+    "support": {
+      "members": [],
+      "head": ""
+    }
+  },
+  "team_stats": {
+    "login": {
+      "total_codes": 0,
+      "verified": 0,
+      "rejected": 0,
+      "pending": 0,
+      "history": []
+    },
+    "ads": {
+      "total_ads": 0,
+      "active": 0,
+      "pending": 0,
+      "rejected": 0,
+      "history": []
+    },
+    "finance": {
+      "total_users": 0,
+      "premium": 0,
+      "total_wallet": 0,
+      "transactions": []
+    },
+    "cyber": {
+      "attacks": 0,
+      "blocked": 0,
+      "errors": 0,
+      "uptime": 0,
+      "cpu": 0,
+      "ram": 0,
+      "logs": []
+    },
+    "support": {
+      "complaints": 0,
+      "resolved": 0,
+      "pending": 0,
+      "rejected": 0,
+      "history": []
+    }
+  },
+  "admin_logs": []
+}

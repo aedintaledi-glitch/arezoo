@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>آرزو - Arezoo</title>
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #0f1620; color: #eee; font-family: 'Segoe UI', sans-serif; height: 100vh; display: flex; flex-direction: column; }
+    .header {
+      background: linear-gradient(90deg, #00d4ff, #00ffaa);
+      padding: 12px 20px;
+      color: #000;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .header h1 { font-size: 1.3rem; font-weight: bold; }
+    .header .settings-btn { background: rgba(0,0,0,0.1); border: none; border-radius: 50%; width: 36px; height: 36px; font-size: 1.2rem; cursor: pointer; transition: 0.3s; }
+    .header .settings-btn:hover { transform: rotate(90deg); background: rgba(0,0,0,0.2); }
+    .ad-banner {
+      background: rgba(255,215,0,0.08);
+      border: 1px solid rgba(255,215,0,0.15);
+      padding: 8px 16px;
+      text-align: center;
+      font-size: 0.8rem;
+      color: #ffd700;
+      cursor: pointer;
+      min-height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .ad-banner:hover { background: rgba(255,215,0,0.15); }
+    .folders {
+      display: flex;
+      gap: 8px;
+      padding: 10px 16px;
+      background: #1a2333;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      overflow-x: auto;
+    }
+    .folder {
+      padding: 6px 16px;
+      border-radius: 20px;
+      background: rgba(255,255,255,0.05);
+      cursor: pointer;
+      font-size: 0.8rem;
+      white-space: nowrap;
+      border: 1px solid transparent;
+      transition: 0.3s;
+    }
+    .folder.active { background: #00d4ff; color: #000; font-weight: bold; border-color: #00d4ff; }
+    .folder:hover { border-color: #00d4ff; }
+    .chat-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 16px;
+    }
+    .chat-item {
+      display: flex;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+      cursor: pointer;
+      transition: 0.3s;
+    }
+    .chat-item:hover { background: rgba(255,255,255,0.03); padding-right: 8px; }
+    .chat-item .avatar {
+      width: 44px; height: 44px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #00d4ff, #00ffaa);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      margin-left: 12px;
+      flex-shrink: 0;
+    }
+    .chat-item .info { flex: 1; }
+    .chat-item .info .name { font-weight: bold; }
+    .chat-item .info .last-msg { font-size: 0.8rem; opacity: 0.6; }
+    .chat-item .time { font-size: 0.7rem; opacity: 0.4; }
+    .fab-container {
+      position: fixed;
+      bottom: 30px;
+      left: 30px;
+      z-index: 1000;
+    }
+    .fab {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #00d4ff, #00ffaa);
+      border: none;
+      font-size: 1.8rem;
+      color: #000;
+      cursor: pointer;
+      box-shadow: 0 4px 20px rgba(0,212,255,0.3);
+      transition: 0.3s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .fab:hover { transform: scale(1.05); box-shadow: 0 6px 30px rgba(0,212,255,0.5); }
+    .fab-menu {
+      position: absolute;
+      bottom: 70px;
+      left: 0;
+      background: #1a2333;
+      border-radius: 16px;
+      padding: 8px 0;
+      min-width: 200px;
+      border: 1px solid rgba(255,255,255,0.08);
+      display: none;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+    }
+    .fab-menu.show { display: block; }
+    .fab-menu .item {
+      padding: 10px 20px;
+      cursor: pointer;
+      transition: 0.3s;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .fab-menu .item:hover { background: rgba(255,255,255,0.05); }
+    .fab-menu .divider { height: 1px; background: rgba(255,255,255,0.05); margin: 4px 16px; }
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.7);
+      z-index: 2000;
+      justify-content: center;
+      align-items: center;
+      backdrop-filter: blur(4px);
+    }
+    .modal.show { display: flex; }
+    .modal-content {
+      background: #1a2333;
+      border-radius: 20px;
+      padding: 30px;
+      max-width: 400px;
+      width: 90%;
+      border: 1px solid rgba(255,255,255,0.08);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-content h3 { margin-bottom: 20px; color: #00d4ff; }
+    .modal-content input, .modal-content textarea {
+      width: 100%;
+      padding: 10px;
+      margin: 8px 0;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: #0f1620;
+      color: white;
+    }
+    .modal-content textarea { min-height: 60px; resize: vertical; }
+    .modal-content button {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(90deg, #00d4ff, #00ffaa);
+      color: #000;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+    .modal-content .btn-danger { background: #ff4444; color: #fff; }
+    .modal-close { float: left; background: none; border: none; color: #ff4444; font-size: 1.2rem; cursor: pointer; }
+    .settings-group {
+      margin: 15px 0;
+      padding: 12px;
+      background: rgba(255,255,255,0.03);
+      border-radius: 12px;
+    }
+    .settings-group label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      padding: 6px 0;
+    }
+    .settings-group input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: #00d4ff;
+      cursor: pointer;
+    }
+    .chat-view {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      padding: 10px;
+    }
+    .chat-view .back {
+      background: none;
+      border: none;
+      color: #00d4ff;
+      font-size: 1rem;
+      cursor: pointer;
+      margin-bottom: 8px;
+      text-align: right;
+    }
+    .chat-view .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      background: #1a2333;
+      border-radius: 16px;
+      margin-bottom: 10px;
+      min-height: 200px;
+    }
+    .chat-view .messages .msg {
+      margin: 6px 0;
+      padding: 8px 14px;
+      border-radius: 14px;
+      max-width: 80%;
+      word-wrap: break-word;
+    }
+    .chat-view .messages .msg.my {
+      background: linear-gradient(135deg, #00d4ff, #00ffaa);
+      color: #000;
+      margin-left: auto;
+      border-bottom-right-radius: 4px;
+    }
+    .chat-view .messages .msg.other {
+      background: #2a374f;
+      margin-right: auto;
+      border-bottom-left-radius: 4px;
+    }
+    .chat-view .input-area {
+      display: flex;
+      gap: 8px;
+    }
+    .chat-view .input-area input {
+      flex: 1;
+      padding: 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: #0f1620;
+      color: white;
+    }
+    .chat-view .input-area button {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(90deg, #00d4ff, #00ffaa);
+      color: #000;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .login-container {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      background: #0f1620;
+    }
+    .login-box {
+      background: #1a2333;
+      padding: 40px;
+      border-radius: 20px;
+      width: 90%;
+      max-width: 400px;
+      text-align: center;
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+    .login-box h1 { color: #00d4ff; margin-bottom: 10px; }
+    .login-box .sub { opacity: 0.6; margin-bottom: 20px; }
+    .login-box input {
+      width: 100%;
+      padding: 12px;
+      margin: 8px 0;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: #0f1620;
+      color: white;
+      font-size: 1rem;
+    }
+    .login-box button {
+      width: 100%;
+      padding: 12px;
+      margin: 8px 0;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(90deg, #00d4ff, #00ffaa);
+      color: #000;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 1rem;
+    }
+    .login-box .message { margin-top: 10px; color: #00ff88; }
+    .login-box .error { margin-top: 10px; color: #ff4444; }
+    .hidden { display: none !important; }
+    @media (max-width: 600px) {
+      .header h1 { font-size: 1rem; }
+      .fab { width: 50px; height: 50px; font-size: 1.5rem; }
+      .fab-menu { min-width: 160px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ===== صفحه ورود ===== -->
+<div id="loginPage" class="login-container">
+  <div class="login-box">
+    <h1>✨ آرزو (Arezoo)</h1>
+    <p class="sub">برای ورود شماره خود را وارد کنید</p>
+    <input id="loginPhone" type="text" placeholder="📱 شماره موبایل">
+    <button onclick="requestOTP()">🔑 دریافت کد</button>
+    <div id="loginMessage" class="message"></div>
+    <div id="loginError" class="error"></div>
+  </div>
+</div>
+
+<!-- ===== صفحه تایید کد ===== -->
+<div id="verifyPage" class="login-container hidden">
+  <div class="login-box">
+    <h1>✅ تایید کد</h1>
+    <p class="sub">کد ۶ رقمی را وارد کنید</p>
+    <input id="verifyCode" type="text" placeholder="🔑 کد ۶ رقمی" maxlength="6">
+    <button onclick="verifyOTP()">✅ تایید</button>
+    <div id="verifyError" class="error"></div>
+  </div>
+</div>
+
+<!-- ===== صفحه اصلی پیام‌رسان ===== -->
+<div id="appPage" class="hidden" style="display:flex;flex-direction:column;height:100vh;">
+  <div class="header">
+    <h1>✨ آرزو (Arezoo)</h1>
+    <button class="settings-btn" onclick="toggleSettings()">⚙️</button>
+  </div>
+
+  <div class="ad-banner" id="adBanner">📢 تبلیغات - کلیک کنید</div>
+
+  <div class="folders">
+    <div class="folder active" onclick="switchFolder('all')">📂 همه</div>
+    <div class="folder" onclick="switchFolder('groups')">👥 گروه‌ها</div>
+    <div class="folder" onclick="switchFolder('channels')">📢 کانال‌ها</div>
+    <div class="folder" onclick="switchFolder('direct')">💬 دایرکت</div>
+  </div>
+
+  <div class="chat-list" id="chatList">
+    <div style="text-align:center;opacity:0.5;padding:40px 0;">📭 هیچ چتی وجود ندارد</div>
+  </div>
+
+  <div class="chat-view" id="chatView">
+    <button class="back" onclick="closeChat()">↩️ بازگشت</button>
+    <div class="messages" id="messageBox"></div>
+    <div class="input-area">
+      <input id="msgInput" placeholder="✏️ پیام..." onkeydown="if(event.key==='Enter') sendMessage()">
+      <button onclick="sendMessage()">📤</button>
+    </div>
+  </div>
+
+  <div class="fab-container">
+    <button class="fab" onclick="toggleFabMenu()">✏️</button>
+    <div class="fab-menu" id="fabMenu">
+      <div class="item" onclick="createGroup()">👥 ایجاد گروه</div>
+      <div class="item" onclick="createChannel()">📢 ایجاد کانال</div>
+      <div class="divider"></div>
+      <div class="item" onclick="addContact()">➕ افزودن شماره</div>
+      <div class="item" onclick="searchContact()">🔍 جست‌وجو</div>
+      <div class="divider"></div>
+      <div id="contactList" style="max-height:150px;overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <div class="modal" id="settingsModal">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closeSettings()">✕</button>
+      <h3>⚙️ تنظیمات</h3>
+      
+      <div class="settings-group">
+        <label>📝 بیوگرافی</label>
+        <textarea id="bioInput" placeholder="بیوگرافی خود را وارد کنید..." maxlength="200"></textarea>
+        <button onclick="saveBio()">💾 ذخیره بیوگرافی</button>
+      </div>
+      
+      <div class="settings-group">
+        <label><input type="checkbox" id="hideNumber" onchange="saveSettings()"> 🔒 مخفی کردن شماره</label>
+        <label><input type="checkbox" id="hideOnline" onchange="saveSettings()"> 👻 مخفی کردن آنلاین</label>
+      </div>
+      
+      <button onclick="requestAd()">📢 درخواست تبلیغ</button>
+      <button onclick="requestCollaboration()">🤝 درخواست همکاری</button>
+      <button onclick="requestAdmin()">👑 درخواست ادمین</button>
+      <button class="btn-danger" onclick="logout()">🚪 خروج</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const socket = io();
+let currentPhone = '';
+let currentContact = '';
+
+// ==================== OTP ====================
+async function requestOTP() {
+  const phone = document.getElementById('loginPhone').value.trim();
+  const msg = document.getElementById('loginMessage');
+  const err = document.getElementById('loginError');
+  if (!phone) { err.textContent = '❌ شماره را وارد کن'; return; }
+  err.textContent = '';
+  msg.textContent = '⏳ در حال ارسال...';
+
+  try {
+    const res = await fetch('/api/otp/request', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone })
+    });
+    const data = await res.json();
+    if (data.success) {
+      currentPhone = phone;
+      msg.textContent = '✅ ' + data.message;
+      document.getElementById('loginPage').classList.add('hidden');
+      document.getElementById('verifyPage').classList.remove('hidden');
+    } else {
+      err.textContent = '❌ ' + (data.error || 'خطا');
+    }
+  } catch(e) {
+    err.textContent = '❌ خطا در ارتباط با سرور';
+  }
+}
+
+async function verifyOTP() {
+  const code = document.getElementById('verifyCode').value.trim();
+  const err = document.getElementById('verifyError');
+  if (!code) { err.textContent = '❌ کد را وارد کن'; return; }
+  err.textContent = '';
+
+  try {
+    const res = await fetch('/api/otp/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: currentPhone, code })
+    });
+    const data = await res.json();
+    if (data.success) {
+      localStorage.setItem('phone', currentPhone);
+      document.getElementById('verifyPage').classList.add('hidden');
+      document.getElementById('appPage').classList.remove('hidden');
+      document.getElementById('appPage').style.display = 'flex';
+      initApp(currentPhone);
+    } else {
+      err.textContent = '❌ ' + (data.error || 'کد اشتباه است');
+    }
+  } catch(e) {
+    err.textContent = '❌ خطا در ارتباط با سرور';
+  }
+}
+
+// ==================== اپلیکیشن ====================
+async function initApp(phone) {
+  currentPhone = phone;
+  socket.emit('register', phone);
+  await fetch('/api/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ phone, name: phone })
+  });
+  loadUserSettings();
+  loadContacts();
+}
+
+async function loadUserSettings() {
+  try {
+    const res = await fetch(`/api/user/${currentPhone}`);
+    const user = await res.json();
+    if (user) {
+      if (user.bio) document.getElementById('bioInput').value = user.bio;
+      if (user.settings) {
+        document.getElementById('hideNumber').checked = user.settings.hideNumber || false;
+        document.getElementById('hideOnline').checked = user.settings.hideOnline || false;
+      }
+    }
+  } catch(e) {}
+}
+
+async function saveBio() {
+  const bio = document.getElementById('bioInput').value.trim();
+  await fetch('/api/user/bio', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ phone: currentPhone, bio })
+  });
+  alert('✅ بیوگرافی ذخیره شد');
+}
+
+async function saveSettings() {
+  const hideNumber = document.getElementById('hideNumber').checked;
+  const hideOnline = document.getElementById('hideOnline').checked;
+  await fetch('/api/user/settings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ phone: currentPhone, hideNumber, hideOnline })
+  });
+}
+
+async function loadContacts() {
+  try {
+    const res = await fetch(`/api/contacts/${currentPhone}`);
+    const contacts = await res.json();
+    const container = document.getElementById('contactList');
+    if (contacts && contacts.length > 0) {
+      container.innerHTML = contacts.map(c => `
+        <div class="item" onclick="startChat('${c.phone}')" style="padding:6px 16px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,0.03);">
+          📱 ${c.name || c.phone}
+        </div>
+      `).join('');
+    } else {
+      container.innerHTML = '<div style="padding:6px 16px;opacity:0.4;">📭 هیچ مخاطبی نیست</div>';
+    }
+  } catch(e) {}
+}
+
+function toggleSettings() {
+  document.getElementById('settingsModal').classList.toggle('show');
+}
+
+function closeSettings() {
+  document.getElementById('settingsModal').classList.remove('show');
+}
+
+function toggleFabMenu() {
+  document.getElementById('fabMenu').classList.toggle('show');
+}
+
+function switchFolder(type) {
+  document.querySelectorAll('.folder').forEach(f => f.classList.remove('active'));
+  event.target.classList.add('active');
+}
+
+function createGroup() {
+  const name = prompt('👥 نام گروه را وارد کنید:');
+  if (name) {
+    fetch('/api/group/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, creator: currentPhone, members: [] })
+    });
+    alert('✅ گروه ساخته شد');
+  }
+}
+
+function createChannel() {
+  const name = prompt('📢 نام کانال را وارد کنید:');
+  if (name) {
+    fetch('/api/channel/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, creator: currentPhone, members: [] })
+    });
+    alert('✅ کانال ساخته شد');
+  }
+}
+
+function addContact() {
+  const contact = prompt('📱 شماره مخاطب را وارد کنید:');
+  if (contact) {
+    const name = prompt('👤 نام مخاطب:');
+    fetch('/api/contact/add', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: currentPhone, contactPhone: contact, contactName: name || contact })
+    });
+    alert('✅ مخاطب اضافه شد');
+    loadContacts();
+  }
+}
+
+function searchContact() {
+  const q = prompt('🔍 جست‌وجوی مخاطب:');
+  if (q) alert('🔍 در حال جست‌وجوی: ' + q);
+}
+
+function startChat(phone) {
+  currentContact = phone;
+  document.getElementById('chatList').style.display = 'none';
+  document.getElementById('chatView').style.display = 'flex';
+  document.getElementById('messageBox').innerHTML = '';
+  loadMessages(phone);
+}
+
+function closeChat() {
+  document.getElementById('chatView').style.display = 'none';
+  document.getElementById('chatList').style.display = 'block';
+}
+
+async function loadMessages(contact) {
+  try {
+    const res = await fetch(`/api/messages/${currentPhone}?contact=${contact}`);
+    const messages = await res.json();
+    const box = document.getElementById('messageBox');
+    messages.forEach(msg => {
+      const isMe = msg.from === currentPhone;
+      const div = document.createElement('div');
+      div.className = 'msg ' + (isMe ? 'my' : 'other');
+      div.textContent = msg.text;
+      box.appendChild(div);
+    });
+    box.scrollTop = box.scrollHeight;
+  } catch(e) {}
+}
+
+function sendMessage() {
+  const text = document.getElementById('msgInput').value.trim();
+  if (!text || !currentContact) return;
+  
+  socket.emit('privateMessage', { from: currentPhone, to: currentContact, text });
+  document.getElementById('msgInput').value = '';
+  
+  const box = document.getElementById('messageBox');
+  const div = document.createElement('div');
+  div.className = 'msg my';
+  div.textContent = text;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+// ==================== درخواست‌ها ====================
+async function requestAd() {
+  const text = prompt('📢 متن تبلیغ خود را وارد کنید:');
+  if (text) {
+    await fetch('/api/ad/request', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: currentPhone, text })
+    });
+    alert('✅ درخواست تبلیغ ثبت شد');
+    closeSettings();
+  }
+}
+
+async function requestCollaboration() {
+  const text = prompt('🤝 توضیح همکاری خود را وارد کنید:');
+  if (text) {
+    await fetch('/api/collaboration/request', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: currentPhone, text })
+    });
+    alert('✅ درخواست همکاری ثبت شد');
+    closeSettings();
+  }
+}
+
+async function requestAdmin() {
+  if (confirm('👑 آیا می‌خواهید درخواست ادمین دهید؟')) {
+    const res = await fetch('/api/request-admin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: currentPhone })
+    });
+    const data = await res.json();
+    alert(data.message || '✅ درخواست ثبت شد');
+    closeSettings();
+  }
+}
+
+function logout() {
+  localStorage.clear();
+  window.location.reload();
+}
+
+// ==================== Socket ====================
+socket.on('newMessage', (msg) => {
+  if (msg.from === currentContact || msg.to === currentContact) {
+    const box = document.getElementById('messageBox');
+    const div = document.createElement('div');
+    div.className = 'msg other';
+    div.textContent = msg.text;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+  }
+});
+
+socket.on('messageSent', (msg) => {
+  // تایید ارسال
+});
+
+// ==================== شروع ====================
+const savedPhone = localStorage.getItem('phone');
+if (savedPhone) {
+  document.getElementById('loginPage').classList.add('hidden');
+  document.getElementById('appPage').classList.remove('hidden');
+  document.getElementById('appPage').style.display = 'flex';
+  initApp(savedPhone);
+}
+</script>
+</body>
+</html>

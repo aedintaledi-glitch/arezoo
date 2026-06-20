@@ -1,0 +1,24 @@
+📊 وضعیت پروژه Arzoo - آماده ارسال
+
+📍 مسیر: /data/data/com.termux/files/home/messenger
+
+📌 وضعیت سرور:
+- سرور روشن است (PM2)
+- پورت: 3000
+
+🔑 اطلاعات ورود پنل ادمین:
+- آدرس پنل: /admin.html
+- توکن: ArzooAlphaSecret2025
+- شماره سوپر ادمین: 09927356917
+
+📁 فایل‌های مهم:
+- server.js (سرور)
+- public/admin.html (پنل ادمین)
+- public/index.html (صفحه اصلی)
+
+🛠️ برای تست:
+1. تونل Pinggy اجرا کن
+2. لینک https رو باز کن
+3. /admin.html رو بزن
+
+📲 ساخته شده توسط Termux روی Redmi Note 11S

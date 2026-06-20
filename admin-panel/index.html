@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>پنل ادمین | Arzoo</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #0a0a0a; color: #eee; font-family: 'Segoe UI', sans-serif; padding: 20px; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .header { display: flex; justify-content: space-between; align-items: center; padding: 15px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .header h1 { background: linear-gradient(90deg, #00d4ff, #00ffaa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .login-box {
+      max-width: 400px;
+      margin: 100px auto;
+      background: rgba(255,255,255,0.05);
+      padding: 30px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.08);
+      text-align: center;
+    }
+    .login-box input { width: 100%; padding: 12px; margin: 8px 0; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1); background: #0f1620; color: white; }
+    .login-box button { width: 100%; padding: 12px; border: none; border-radius: 10px; background: linear-gradient(90deg, #00d4ff, #00ffaa); color: #000; font-weight: bold; cursor: pointer; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 15px 0; }
+    .tab { padding: 8px 16px; background: rgba(255,255,255,0.05); border-radius: 8px; cursor: pointer; }
+    .tab.active { background: linear-gradient(90deg, #00d4ff, #00ffaa); color: #000; font-weight: bold; }
+    .section { display: none; }
+    .section.active { display: block; }
+    .card { background: rgba(255,255,255,0.05); padding: 20px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.06); margin: 10px 0; }
+    .item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.04); align-items: center; flex-wrap: wrap; gap: 8px; }
+    .badge { padding: 2px 12px; border-radius: 12px; font-size: 0.7rem; background: rgba(0,212,255,0.2); color: #00d4ff; }
+    .badge.online { background: rgba(0,255,136,0.2); color: #00ff88; }
+    .badge.offline { background: rgba(255,255,255,0.05); color: #666; }
+    .badge.super { background: rgba(255,215,0,0.2); color: #ffd700; }
+    .btn { padding: 4px 12px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    .btn-approve { background: #00ff88; color: #000; }
+    .btn-reject { background: #ff4444; color: #fff; }
+    .btn-delete { background: #ff4444; color: #fff; }
+    .error { color: #ff4444; margin-top: 10px; }
+    .success { color: #00ff88; margin-top: 10px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ===== ورود ===== -->
+  <div id="loginPage">
+    <div class="login-box">
+      <h2>🔐 ورود ادمین</h2>
+      <p style="opacity:0.6;margin-bottom:15px;">شماره خود را وارد کنید</p>
+      <input id="adminPhone" placeholder="📱 شماره موبایل" value="09927356917">
+      <button onclick="requestAdminOTP()">📤 دریافت کد</button>
+      <div id="loginError" class="error"></div>
+    </div>
+  </div>
+
+  <!-- ===== تایید کد ===== -->
+  <div id="verifyPage" class="hidden">
+    <div class="login-box">
+      <h2>✅ تایید کد</h2>
+      <p style="opacity:0.6;margin-bottom:15px;">کد ۶ رقمی را وارد کنید</p>
+      <input id="verifyCode" placeholder="🔑 کد ۶ رقمی" maxlength="6">
+      <button onclick="verifyAdminOTP()">✅ تایید</button>
+      <div id="verifyError" class="error"></div>
+    </div>
+  </div>
+
+  <!-- ===== پنل ===== -->
+  <div id="panelPage" class="hidden">
+    <div class="header">
+      <h1>🔐 پنل ادمین</h1>
+      <span id="adminInfo" style="opacity:0.6;"></span>
+    </div>
+
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('dashboard')">📊 داشبورد</div>
+      <div class="tab" onclick="switchTab('login')">📋 صندوق کدها</div>
+      <div class="tab" onclick="switchTab('ads')">📢 تبلیغات</div>
+      <div class="tab" onclick="switchTab('finance')">💰 مالی</div>
+      <div class="tab" onclick="switchTab('cyber')">🛡️ سایبری</div>
+      <div class="tab" onclick="switchTab('support')">📋 پشتیبانی</div>
+    </div>
+
+    <div id="dashboard" class="section active"></div>
+    <div id="login" class="section"></div>
+    <div id="ads" class="section"></div>
+    <div id="finance" class="section"></div>
+    <div id="cyber" class="section"></div>
+    <div id="support" class="section"></div>
+  </div>
+
+</div>
+
+<script>
+const SUPER_TOKEN = "ArzooAlphaSecret2025";
+let adminPhone = '';
+let adminTeam = '';
+
+// ==================== ورود ====================
+async function requestAdminOTP() {
+  adminPhone = document.getElementById('adminPhone').value.trim();
+  const err = document.getElementById('loginError');
+  if (!adminPhone) { err.textContent = '❌ شماره را وارد کن'; return; }
+  err.textContent = '';
+
+  try {
+    const res = await fetch('/api/admin/request-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: adminPhone })
+    });
+    const data = await res.json();
+    if (data.success) {
+      adminTeam = data.team;
+      document.getElementById('loginPage').classList.add('hidden');
+      document.getElementById('verifyPage').classList.remove('hidden');
+    } else {
+      err.textContent = '❌ ' + (data.error || 'خطا');
+    }
+  } catch(e) {
+    err.textContent = '❌ خطا در ارتباط با سرور';
+  }
+}
+
+async function verifyAdminOTP() {
+  const code = document.getElementById('verifyCode').value.trim();
+  const err = document.getElementById('verifyError');
+  if (!code) { err.textContent = '❌ کد را وارد کن'; return; }
+  err.textContent = '';
+
+  try {
+    const res = await fetch('/api/admin/verify-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: adminPhone, code })
+    });
+    const data = await res.json();
+    if (data.success) {
+      document.getElementById('verifyPage').classList.add('hidden');
+      document.getElementById('panelPage').classList.remove('hidden');
+      document.getElementById('adminInfo').textContent = '📱 ' + adminPhone + ' | ' + (data.team || '');
+      switchTab('dashboard');
+    } else {
+      err.textContent = '❌ ' + (data.error || 'کد اشتباه است');
+    }
+  } catch(e) {
+    err.textContent = '❌ خطا در ارتباط با سرور';
+  }
+}
+
+// ==================== تب‌ها ====================
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelector(`.tab[onclick*="${name}"]`).classList.add('active');
+  document.getElementById(name).classList.add('active');
+  loadSection(name);
+}
+
+async function loadSection(name) {
+  const el = document.getElementById(name);
+  if (name === 'dashboard') await loadDashboard(el);
+  else if (name === 'login') await loadLogin(el);
+  else if (name === 'ads') await loadAds(el);
+  else if (name === 'finance') await loadFinance(el);
+  else if (name === 'cyber') await loadCyber(el);
+  else if (name === 'support') await loadSupport(el);
+}
+
+// ==================== داشبورد ====================
+async function loadDashboard(el) {
+  try {
+    const res = await fetch(`/api/admin/team-stats?token=${SUPER_TOKEN}&phone=${adminPhone}`);
+    const data = await res.json();
+    const stats = data.stats || {};
+    el.innerHTML = `
+      <div class="card">
+        <h3>📊 آمار تیم ${data.team}</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:15px;margin-top:15px;">
+          ${Object.entries(stats).filter(([k]) => k !== 'history' && k !== 'logs' && k !== 'transactions').map(([k,v]) => `
+            <div style="background:rgba(255,255,255,0.03);padding:15px;border-radius:10px;text-align:center;">
+              <div style="font-size:1.5rem;font-weight:bold;color:#00d4ff;">${v || 0}</div>
+              <div style="opacity:0.6;font-size:0.8rem;">${k}</div>
+            </div>
+          `).join('')}
+        </div>
+        <div style="margin-top:15px;opacity:0.6;font-size:0.8rem;">
+          👥 اعضا: ${data.members?.length || 0} | 👑 سرپرست: ${data.head || 'ندارد'}
+        </div>
+      </div>
+    `;
+  } catch(e) {
+    el.innerHTML = `<div class="card">❌ خطا در بارگذاری</div>`;
+  }
+}
+
+// ==================== صندوق کدها ====================
+async function loadLogin(el) {
+  try {
+    const res = await fetch(`/api/admin/login/codes?token=${SUPER_TOKEN}&phone=${adminPhone}`);
+    const data = await res.json();
+    const codes = data.codes || [];
+    const stats = data.stats || {};
+    let html = `
+      <div class="card">
+        <h3>📋 صندوق کدها</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:10px 0;">
+          <div style="background:rgba(255,255,255,0.03);padding:10px;border-radius:8px;text-align:center;">
+            <div style="font-weight:bold;color:#00d4ff;">${stats.total_codes || 0}</div>
+            <div style="font-size:0.7rem;opacity:0.6;">کل کدها</div>
+          </div>
+          <div style="background:rgba(0,255,136,0.05);padding:10px;border-radius:8px;text-align:center;">
+            <div style="font-weight:bold;color:#00ff88;">${stats.verified || 0}</div>
+            <div style="font-size:0.7rem;opacity:0.6;">تایید شده</div>
+          </div>
+          <div style="background:rgba(255,68,68,0.05);padding:10px;border-radius:8px;text-align:center;">
+            <div style="font-weight:bold;color:#ff4444;">${stats.rejected || 0}</div>
+            <div style="font-size:0.7rem;opacity:0.6;">رد شده</div>
+          </div>
+        </div>
+        ${codes.map(c => `
+          <div class="item">
+            <span>📱 ${c.userPhone}</span>
+            <span style="color:#ffd700;">🔑 ${c.code}</span>
+            <span style="font-size:0.7rem;opacity:0.6;">${c.remainingTime}s</span>
+            <div>
+              <button class="btn btn-approve" onclick="verifyCode('${c.userPhone}','${c.code}')">✅ تایید</button>
+              <button class="btn btn-reject" onclick="rejectCode('${c.userPhone}')">❌ رد</button>
+            </div>
+          </div>
+        `).join('')}
+        ${codes.length === 0 ? '<div style="opacity:0.5;text-align:center;padding:20px;">📭 هیچ کدی در صندوق نیست</div>' : ''}
+      </div>
+    `;
+    el.innerHTML = html;
+  } catch(e) {
+    el.innerHTML = `<div class="card">❌ خطا در بارگذاری</div>`;
+  }
+}
+
+async function verifyCode(userPhone, code) {
+  if (!confirm(`تایید کد برای ${userPhone}؟`)) return;
+  try {
+    const res = await fetch('/api/admin/login/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: SUPER_TOKEN, phone: adminPhone, userPhone, code })
+    });
+    const data = await res.json();
+    if (data.success) {
+      alert('✅ کد تایید شد');
+      loadLogin(document.getElementById('login'));
+    } else {
+      alert('❌ خطا در تایید');
+    }
+  } catch(e) {}
+}
+
+async function rejectCode(userPhone) {
+  if (!confirm(`رد کد برای ${userPhone}؟`)) return;
+  // فقط از صندوق حذف میشود
+  try {
+    await fetch(`/api/admin/login/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: SUPER_TOKEN, phone: adminPhone, userPhone, code: '000000' })
+    });
+    loadLogin(document.getElementById('login'));
+  } catch(e) {}
+}
+
+// ==================== بقیه بخش‌ها ====================
+async function loadAds(el) {
+  try {
+    const res = await fetch(`/api/admin/ads/list?token=${SUPER_TOKEN}&phone=${adminPhone}`);
+    const data = await res.json();
+    const stats = data.stats || {};
+    el.innerHTML = `
+      <div class="card">
+        <h3>📢 تبلیغات</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:10px 0;">
+          <div style="background:rgba(255,255,255,0.03);padding:10px;border-radius:8px;text-align:center;">
+            <div style="font-weight:bold;color:#00d4ff;">${stats.total_ads || 0}</div>
+            <div style="font-size:0.7rem;opacity:0.6;">کل</div>
+          </div>
+          <div style="background:rgba(0,255,136,0.05);padding:10px;border-radius:8px;text-align:center;">
+            <div style="font-weight:bold;color:#00ff88;">${stats.active || 0}</div>
+            <div style="font-size:0.7rem;opacity:0.6;">فعال</div>
+          </div>
+          <div style="background:rgba(255,215,0,0.05);padding:10px;border-radius:8px;text-align:center;">
+            <div style="font-weight:bold;color:#ffd700;">${stats.pending || 0}</div>
+            <div style="font-size:0.7rem;opacity:0.6;">در انتظار</div>
+          </div>
+        </div>
+        ${(data.requests || []).filter(r => r.status === 'pending').map(r => `
+          <div class="item">
+            <span>📱 ${r.phone}</span>
+            <span>${r.text || ''}</span>
+            <span class="badge">در انتظار</span>
+            <button class="btn btn-approve" onclick="approveAd('${r.id || r.phone}')">✅ تایید</button>
+          </div>
+        `).join('')}
+        ${(data.ads || []).map(a => `
+          <div class="item">
+            <span>${a.text || ''}</span>
+            <span class="badge">فعال</span>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  } catch(e) {}
+}
+
+async function approveAd(id) {
+  if (!confirm('تایید تبلیغ؟')) return;
+  alert('✅ تبلیغ تایید شد (API در حال توسعه)');
+}
+
+async function loadFinance(el) {
+  try {
+    const res = await fetch(`/api/admin/finance/users?token=${SUPER_TOKEN}&phone=${adminPhone}`);
+    const data = await res.json();
+    const stats = data.stats || {};
+    el.innerHTML = `
+      <div class="card">
+        <h3>💰 مالی</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:10px 0;">
+          <div style="background:rgba(255,255,255,0.03);padding:10px;border-radius:8px;text-align:center;">
+            <div style="font-weight:bold;color:#00d4ff;">${stats.total_users || 0}</div>
+            <div style="font-size:0.7rem;opacity:0.6;">کاربران</div>
+          </div>
+          <div style="background:rgba(255,215,0,0.05);padding:10px;border-radius:8px;text-align:center;">
+            <div style="font-weight:bold;color:#ffd700;">${stats.premium || 0}</div>
+            <div style="font-size:0.7rem;opacity:0.6;">پریمیوم</div>
+          </div>
+          <div style="background:rgba(0,255,136,0.05);padding:10px;border-radius:8px;text-align:center;">
+            <div style="font-weight:bold;color:#00ff88;">${stats.total_wallet || 0}</div>
+            <div style="font-size:0.7rem;opacity:0.6;">موجودی کل</div>
+          </div>
+        </div>
+        <div style="opacity:0.5;text-align:center;padding:10px;">💰 مدیریت کاربران در بخش سوپر ادمین</div>
+      </div>
+    `;
+  } catch(e) {}
+}
+
+async function loadCyber(el) {
+  try {
+    const res = await fetch(`/api/admin/cyber/stats?token=${SUPER_TOKEN}&phone=${adminPhone}`);
+    const data = await res.json();
+    el.innerHTML = `
+      <div class="card">
+        <h3>🛡️ تیم سایبری</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:10px 0;">
+          <div style="background:rgba(255,68,68,0.05);padding:10px;border-radius:8px;text-align:center;">
+            <div style="font-weight:bold;color:#ff4444;">${data.attacks || 0}</div>
+            <div style="font-size:0.7rem;opacity:0.6;">حملات</div>
+          </div>
+          <div style="background:rgba(0,255,136,0.05);padding:10px;border-radius:8px;text-align:center;">
+            <div style="font-weight:bold;color:#00ff88;">${data.blocked || 0}</div>
+            <div style="font-size:0.7rem;opacity:0.6;">بلاک شده</div>
+          </div>
+          <div style="background:rgba(255,215,0,0.05);padding:10px;border-radius:8px;text-align:center;">
+            <div style="font-weight:bold;color:#ffd700;">${data.errors || 0}</div>
+            <div style="font-size:0.7rem;opacity:0.6;">خطاها</div>
+          </div>
+        </div>
+        <div style="opacity:0.6;font-size:0.8rem;">
+          🖥️ CPU: ${data.cpu || 0}% | RAM: ${data.ram || 0}% | Uptime: ${Math.floor(data.uptime || 0)}s
+        </div>
+      </div>
+    `;
+  } catch(e) {}
+}
+
+async function loadSupport(el) {
+  try {
+    const res = await fetch(`/api/admin/support/list?token=${SUPER_TOKEN}&phone=${adminPhone}`);
+    const data = await res.json();
+    const stats = data.stats || {};
+    el.innerHTML = `
+      <div class="card">
+        <h3>📋 پشتیبانی</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:10px 0;">
+          <div style="background:rgba(255,255,255,0.03);padding:10px;border-radius:8px;text-align:center;">
+            <div style="font-weight:bold;color:#00d4ff;">${stats.complaints || 0}</div>
+            <div style="font-size:0.7rem;opacity:0.6;">شکایات</div>
+          </div>
+          <div style="background:rgba(0,255,136,0.05);padding:10px;border-radius:8px;text-align:center;">
+            <div style="font-weight:bold;color:#00ff88;">${stats.resolved || 0}</div>
+            <div style="font-size:0.7rem;opacity:0.6;">حل شده</div>
+          </div>
+          <div style="background:rgba(255,215,0,0.05);padding:10px;border-radius:8px;text-align:center;">
+            <div style="font-weight:bold;color:#ffd700;">${stats.pending || 0}</div>
+            <div style="font-size:0.7rem;opacity:0.6;">در انتظار</div>
+          </div>
+        </div>
+        ${(data.complaints || []).filter(r => r.status !== 'resolved').map(r => `
+          <div class="item">
+            <span>📱 ${r.from}</span>
+            <span>${r.text || ''}</span>
+            <span class="badge">${r.status || 'pending'}</span>
+            <button class="btn btn-approve" onclick="resolveSupport('complaint','${r.id}')">✅ حل</button>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  } catch(e) {}
+}
+
+async function resolveSupport(type, id) {
+  if (!confirm('حل شد؟')) return;
+  alert('✅ حل شد');
+}
+
+// ==================== شروع ====================
+</script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Arzoo Admin</title>
+  <style>
+    body {background:#0a0a0a; color:#eee; font-family:sans-serif; padding:20px;}
+    .card {background:#151515; padding:25px; border-radius:16px; margin:15px 0;}
+    input, button {width:100%; padding:15px; margin:10px 0; border-radius:12px; font-size:17px;}
+    input {background:#222; color:white;}
+    button {background:#00d4ff; color:#000; font-weight:bold; cursor:pointer;}
+  </style>
+</head>
+<body>
+  <h2>🛡️ پنل مدیریت Arzoo</h2>
+  
+  <div class="card">
+    <input type="password" id="token" value="ArzooAlphaSecret2025" placeholder="توکن">
+    <input type="text" id="phone" value="09927356917" placeholder="شماره شما">
+    <button onclick="login()">ورود به پنل</button>
+  </div>
+
+  <div id="main" style="display:none" class="card">
+    <h3>✅ وارد شدی</h3>
+    <p>نقش: <b id="role"></b></p>
+    <button onclick="alert('📢 بخش سفارشات باز شد')">📢 سفارشات تبلیغات</button>
+    <button onclick="alert('📋 بخش گزارشات باز شد')">📋 گزارشات</button>
+    <button onclick="alert('🛡️ بخش سایبری باز شد')">🛡️ سایبری</button>
+  </div>
+
+  <script>
+    async function login() {
+      const token = document.getElementById("token").value.trim();
+      const phone = document.getElementById("phone").value.trim();
+
+      try {
+        const res = await fetch(`/api/alpha/me?token=\( {token}&phone= \){phone}`);
+        const data = await res.json();
+
+        if (data.role) {
+          document.getElementById("main").style.display = "block";
+          document.getElementById("role").textContent = data.role;
+        } else {
+          alert("❌ توکن یا شماره اشتباه است");
+        }
+      } catch(e) {
+        alert("خطا در اتصال به سرور");
+      }
+    }
+  </script>
+</body>
+</html>
